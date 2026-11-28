@@ -4,10 +4,14 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #1d2b1f;
   color: #f3efe2;
   font-family: "Segoe UI", system-ui, sans-serif;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 canvas {
@@ -16,11 +20,13 @@ canvas {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 
 #hud {
   position: fixed;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -33,13 +39,30 @@ canvas {
   line-height: 1.5;
 }
 
-#status { left: 12px; top: 12px; min-width: 160px; }
-#needs { left: 12px; bottom: 12px; width: 220px; }
-#log { right: 12px; top: 12px; width: 300px; text-align: right; font-size: 13px; background: rgba(22, 30, 25, 0.6); }
+/* left column stacks status and hunger so it never overlaps */
+#left {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left));
+  top: calc(12px + env(safe-area-inset-top));
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#log {
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(12px + env(safe-area-inset-top));
+  width: 300px;
+  text-align: right;
+  font-size: 13px;
+  background: rgba(22, 30, 25, 0.6);
+}
 #log div { line-height: 1.6; }
+
 #help {
   left: 50%;
-  bottom: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   font-size: 13px;
   white-space: nowrap;
@@ -83,9 +106,57 @@ canvas {
 }
 .key:first-child { margin-left: 0; }
 
+/* floating stick, positioned by script at the touch origin */
+#stick {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+#stick .base,
+#stick .knob {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+}
+#stick .base { background: rgba(255, 255, 255, 0.1); }
+#stick .knob { background: rgba(255, 255, 255, 0.34); }
+
+/* on-screen action buttons, touch layouts only */
+#actions {
+  position: fixed;
+  z-index: 3;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: none;
+  grid-template-columns: repeat(4, 56px);
+  gap: 8px;
+}
+body.touch #actions { display: grid; }
+
+.act {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(22, 30, 25, 0.78);
+  color: #f3efe2;
+  font: 600 12px system-ui, sans-serif;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.act.primary { background: rgba(60, 90, 66, 0.92); }
+.act:active { background: #4c7254; }
+
 #menu {
   position: fixed;
   inset: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -116,3 +187,36 @@ button {
   cursor: pointer;
 }
 button:hover { background: #4c7254; }
+
+/* touch: no keyboard hints, larger targets */
+body.touch #help { display: none; }
+body.touch #menu button { padding: 14px 16px; font-size: 16px; }
+
+/* compact: phones and small windows */
+body.compact #left {
+  width: 150px;
+  gap: 6px;
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+}
+body.compact .panel { padding: 7px 10px; font-size: 12px; }
+body.compact .title { font-size: 13px; margin-bottom: 2px; }
+body.compact .row { height: 18px; }
+body.compact .bar { margin: 3px 0 5px; }
+body.compact #settle-info { display: none; }
+body.compact #log {
+  width: 46vw;
+  max-width: 240px;
+  right: calc(8px + env(safe-area-inset-right));
+  top: calc(8px + env(safe-area-inset-top));
+  font-size: 12px;
+}
+body.compact #help { display: none; }
+body.compact #actions {
+  grid-template-columns: repeat(4, 52px);
+  gap: 6px;
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+}
+body.compact .act { width: 52px; height: 52px; font-size: 11px; }
+body.compact #menu .card { min-width: 0; width: min(88vw, 300px); padding: 18px 20px; }

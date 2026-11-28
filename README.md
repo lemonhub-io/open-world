@@ -19,6 +19,14 @@ Live: https://lemonhub-io.github.io/open-world/
 
 The game autosaves to the browser's localStorage.
 
+## Touch and small screens
+
+- Drag anywhere on the map to move with a floating stick
+- Tap or click the map to walk there, tap a tree, bush or rock to gather it, tap a villager to talk
+- The buttons at the bottom right cover every keyboard action, Gather repeats while held
+- Phones and small windows get a compact HUD and larger tiles, tablets and desktops keep the full layout
+- The game pauses and saves when the app goes to the background
+
 ## Run locally
 
 No build step. Open `index.html` in a browser, or serve the folder:

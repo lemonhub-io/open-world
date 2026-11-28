@@ -2,26 +2,35 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2b1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Open Field</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="view"></canvas>
 
-<div id="hud">
-  <div class="panel" id="status">
-    <div class="title" id="clock">Day 1</div>
-    <div class="row"><i class="chip wood"></i><span>Wood</span><b id="inv-wood">0</b></div>
-    <div class="row"><i class="chip stone"></i><span>Stone</span><b id="inv-stone">0</b></div>
-    <div class="row"><i class="chip berry"></i><span>Berries</span><b id="inv-berries">0</b></div>
-  </div>
+<div id="stick" class="hidden">
+  <div class="base"></div>
+  <div class="knob"></div>
+</div>
 
-  <div class="panel" id="needs">
-    <div class="label">Hunger</div>
-    <div class="bar"><i id="bar-hunger"></i></div>
-    <div class="label" id="settle-name">No settlement nearby</div>
-    <div class="small" id="settle-info"></div>
+<div id="hud">
+  <div id="left">
+    <div class="panel" id="status">
+      <div class="title" id="clock">Day 1</div>
+      <div class="row"><i class="chip wood"></i><span>Wood</span><b id="inv-wood">0</b></div>
+      <div class="row"><i class="chip stone"></i><span>Stone</span><b id="inv-stone">0</b></div>
+      <div class="row"><i class="chip berry"></i><span>Berries</span><b id="inv-berries">0</b></div>
+    </div>
+    <div class="panel" id="needs">
+      <div class="label">Hunger</div>
+      <div class="bar"><i id="bar-hunger"></i></div>
+      <div class="label" id="settle-name">No settlement nearby</div>
+      <div class="small" id="settle-info"></div>
+    </div>
   </div>
 
   <div class="panel" id="log"></div>
@@ -38,6 +47,16 @@
   </div>
 </div>
 
+<div id="actions">
+  <button class="act primary" data-act="gather" aria-label="Gather">Gather</button>
+  <button class="act" data-act="talk" aria-label="Talk">Talk</button>
+  <button class="act" data-act="give" aria-label="Give berry">Give</button>
+  <button class="act" data-act="eat" aria-label="Eat berry">Eat</button>
+  <button class="act" data-act="build" aria-label="Build house">Build</button>
+  <button class="act" data-act="stock" aria-label="Stock settlement">Stock</button>
+  <button class="act" data-act="menu" aria-label="Menu">Menu</button>
+</div>
+
 <div id="menu" class="hidden">
   <div class="card">
     <h2>Paused</h2>
@@ -50,6 +69,7 @@
 <script src="js/util.js"></script>
 <script src="js/world.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/input.js"></script>
 <script src="js/render.js"></script>
 <script src="js/game.js"></script>
 </body>

@@ -1,22 +1,27 @@
-/* game.js - state, chunk loading, player control, input, persistence and HUD */
+/* game.js - state, chunk loading, player control, actions, persistence and HUD */
 (function () {
   'use strict';
-  var U = OW.U, World = OW.World, Agents = OW.Agents;
-  var YIELD = OW.YIELD, TERRAIN = OW.TERRAIN, CHUNK = OW.CHUNK;
+  var U = OW.U, World = OW.World, Agents = OW.Agents, Input = OW.Input;
+  var FEAT = OW.FEAT, YIELD = OW.YIELD, TERRAIN = OW.TERRAIN, CHUNK = OW.CHUNK;
 
   var DAY = 240;        // seconds per full day
   var ACTIVE = 26;      // agents farther than this (tiles) are frozen
   var LOAD = 3;         // chunks kept loaded around the player
+  var WALK_SPEED = 4.2;
   var SAVE_KEY = 'openfield.save.v1';
   var NAMES = Agents.NAMES;
+  var KEYMAP = { e: 'gather', t: 'talk', g: 'give', q: 'eat', b: 'build', r: 'stock', escape: 'menu' };
 
   var S = {
     world: null, seed: 0, clock: 0, light: 1, label: '', player: null,
     agents: [], wild: [], loaded: new Set(), popMap: {},
-    floats: [], logs: [], paused: false, nextId: 1,
+    floats: [], logs: [], marker: null, paused: false, nextId: 1,
     saveT: 20, birthT: 15, popT: 0, hudT: 0, chunkT: 0
   };
-  var P = { x: 0, y: 0, hunger: 10, inv: { wood: 0, stone: 0, berries: 0 }, face: { x: 0, y: 1 }, walkT: 0 };
+  var P = {
+    x: 0, y: 0, hunger: 10, inv: { wood: 0, stone: 0, berries: 0 },
+    face: { x: 0, y: 1 }, walkT: 0, route: null, task: null
+  };
   var keys = {};
 
   // context handed to the agent AI
@@ -76,23 +81,114 @@
       W.walkable(Math.floor(x + r), Math.floor(y + r));
   }
 
+  function speedNow() {
+    return WALK_SPEED * (P.hunger > 90 ? 0.6 : 1);
+  }
+
+  function faceToward(dx, dy) {
+    if (!dx && !dy) return;
+    P.face = Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+  }
+
+  function cancelTask() {
+    P.task = null;
+    P.route = null;
+  }
+
+  // manual input: ix iy is a velocity with magnitude at most 1
+  function moveBy(ix, iy, dt) {
+    var sp = speedNow() * dt;
+    var nx = P.x + ix * sp, ny = P.y + iy * sp;
+    if (canStand(nx, P.y)) P.x = nx;
+    if (canStand(P.x, ny)) P.y = ny;
+  }
+
+  // follows the current task (walk, gather or talk) by routing when needed
+  function runTask(dt) {
+    var T = P.task;
+    if (!T) return;
+    var px = Math.floor(P.x), py = Math.floor(P.y);
+    var gx, gy;
+
+    if (T.kind === 'talk') {
+      var ent = T.ent;
+      gx = Math.floor(ent.x);
+      gy = Math.floor(ent.y);
+      if (Math.max(Math.abs(px - gx), Math.abs(py - gy)) <= 1) {
+        cancelTask();
+        faceToward(ent.x - P.x, ent.y - P.y);
+        talkTo(ent);
+        return;
+      }
+      T.replan -= dt;
+      if (T.replan <= 0) { T.replan = 1; P.route = null; }
+    } else {
+      gx = T.x;
+      gy = T.y;
+      var d = Math.abs(px - gx) + Math.abs(py - gy);
+      if (T.kind === 'walk' && d === 0) { cancelTask(); return; }
+      if (T.kind === 'gather' && d === 1) {
+        P.route = null;
+        faceToward(gx - px, gy - py);
+        T.timer -= dt;
+        if (T.timer <= 0) {
+          T.timer = 0.45;
+          if (gather() !== 'hit') cancelTask();
+        }
+        return;
+      }
+    }
+
+    if (!P.route) {
+      P.route = Agents.findRoute(px, py, gx, gy, T.kind === 'walk');
+      if (!P.route) { log('Cannot reach that'); cancelTask(); return; }
+      if (P.route.length === 0) { cancelTask(); return; }
+    }
+
+    var nxt = P.route[0];
+    var cx = nxt.x + 0.5, cy = nxt.y + 0.5;
+    var dx = cx - P.x, dy = cy - P.y, dd = Math.hypot(dx, dy);
+    var step = speedNow() * dt;
+    if (dd <= step) {
+      P.x = cx;
+      P.y = cy;
+      P.route.shift();
+      if (P.route.length === 0) P.route = null;
+    } else {
+      var nx = P.x + dx / dd * step, ny = P.y + dy / dd * step;
+      if (canStand(nx, ny)) {
+        P.x = nx;
+        P.y = ny;
+      } else {
+        P.route = null;
+        T.fails = (T.fails || 0) + 1;
+        if (T.fails > 4) { log('Path blocked'); cancelTask(); return; }
+      }
+    }
+    faceToward(dx, dy);
+    P.walkT += dt;
+  }
+
   function updatePlayer(dt) {
-    var dx = 0, dy = 0;
-    if (keys.a || keys.arrowleft) dx -= 1;
-    if (keys.d || keys.arrowright) dx += 1;
-    if (keys.w || keys.arrowup) dy -= 1;
-    if (keys.s || keys.arrowdown) dy += 1;
+    var ix = 0, iy = 0;
+    if (keys.a || keys.arrowleft) ix -= 1;
+    if (keys.d || keys.arrowright) ix += 1;
+    if (keys.w || keys.arrowup) iy -= 1;
+    if (keys.s || keys.arrowdown) iy += 1;
+    var st = Input.stick();
+    if (st.active) { ix += st.x; iy += st.y; }
+    var m = Math.hypot(ix, iy);
+    if (m > 1) { ix /= m; iy /= m; m = 1; }
+
     P.hunger = Math.min(100, P.hunger + dt * 0.10);
-    if (dx || dy) {
-      if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
-      P.face = Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
-      var sp = 4.2 * (P.hunger > 90 ? 0.6 : 1) * dt;
-      var nx = P.x + dx * sp, ny = P.y + dy * sp;
-      if (canStand(nx, P.y)) P.x = nx;
-      if (canStand(P.x, ny)) P.y = ny;
+    if (m > 0.12) {
+      cancelTask();
+      faceToward(ix, iy);
+      moveBy(ix, iy, dt);
       P.walkT += dt;
     } else {
       P.walkT = 0;
+      runTask(dt);
     }
   }
 
@@ -175,11 +271,11 @@
     return best;
   }
 
-  function nearestVillagerTo(r) {
+  function villagerNear(x, y, r) {
     var best = null, bd = r;
     for (var i = 0; i < S.agents.length; i++) {
       var a = S.agents[i];
-      var d = Math.hypot(a.x - P.x, a.y - P.y);
+      var d = Math.hypot(a.x - x, a.y - y);
       if (d < bd) { bd = d; best = a; }
     }
     return best;
@@ -218,28 +314,34 @@
     return { x: Math.floor(P.x) + P.face.x, y: Math.floor(P.y) + P.face.y };
   }
 
+  // returns 'hit' | 'done' | 'none'
   function gather() {
     var f = facingTile();
     var hit = S.world.hit(f.x, f.y);
-    if (!hit) return;
-    if (!hit.done) { float(f.x, f.y, 'hit'); return; }
+    if (!hit) { float(f.x, f.y, 'nothing'); return 'none'; }
+    if (!hit.done) { float(f.x, f.y, 'hit'); return 'hit'; }
     var y = YIELD[hit.kind];
     P.inv[y[0]] += y[1];
     float(f.x, f.y, '+' + y[1] + ' ' + y[0]);
     log('Gathered ' + y[1] + ' ' + y[0]);
+    return 'done';
   }
 
-  function talk() {
-    var a = nearestVillagerTo(2.6);
-    if (!a) { log('Nobody nearby'); return; }
+  function talkTo(a) {
     Agents.say(a, a.intent);
     a.affinity += 0.2;
     log(a.name + ' is ' + a.intent);
   }
 
+  function talk() {
+    var a = villagerNear(P.x, P.y, 2.6);
+    if (!a) { log('Nobody nearby'); return; }
+    talkTo(a);
+  }
+
   function giveBerry() {
     if (P.inv.berries < 1) { log('You have no berries'); return; }
-    var a = nearestVillagerTo(2.6);
+    var a = villagerNear(P.x, P.y, 2.6);
     if (!a) { log('Nobody nearby'); return; }
     P.inv.berries--;
     a.pack.berries += 1;
@@ -282,6 +384,45 @@
     log('Stored goods in ' + s.name);
   }
 
+  // single entry point for keyboard, on-screen buttons and menu
+  function doAction(name) {
+    if (name === 'menu') { togglePause(); return; }
+    if (S.paused) return;
+    switch (name) {
+      case 'gather': gather(); break;
+      case 'talk': talk(); break;
+      case 'give': giveBerry(); break;
+      case 'eat': eatBerry(); break;
+      case 'build': buildHouse(); break;
+      case 'stock': stockSettlement(); break;
+    }
+  }
+
+  // tap or click on the world: talk to a villager, gather a node, or walk to a tile
+  function onTap(cx, cy) {
+    if (S.paused) return;
+    var w = OW.Render.toWorld(cx, cy);
+    S.marker = { x: w.x, y: w.y, age: 0 };
+
+    var a = villagerNear(w.x, w.y, 0.8);
+    if (a) {
+      P.task = { kind: 'talk', ent: a, replan: 1, fails: 0 };
+      P.route = null;
+      return;
+    }
+    var tx = Math.floor(w.x), ty = Math.floor(w.y);
+    var f = S.world.feature(tx, ty);
+    if (f === FEAT.TREE || f === FEAT.BUSH || f === FEAT.STONE) {
+      P.task = { kind: 'gather', x: tx, y: ty, timer: 0, fails: 0 };
+      P.route = null;
+      return;
+    }
+    if (tx === Math.floor(P.x) && ty === Math.floor(P.y)) { cancelTask(); return; }
+    if (!S.world.walkable(tx, ty)) { log('Cannot go there'); return; }
+    P.task = { kind: 'walk', x: tx, y: ty, timer: 0, fails: 0 };
+    P.route = null;
+  }
+
   /* ---------- persistence ---------- */
 
   function save() {
@@ -318,6 +459,7 @@
     P.y = d.player.y;
     P.hunger = d.player.hunger;
     P.inv = d.player.inv;
+    cancelTask();
     S.agents = d.agents.map(function (s) {
       var a = Agents.makeVillager(s.id, s.name, s.x, s.y, s.sid, s.home.x, s.home.y, Math.random);
       a.traits = s.traits; a.hue = s.hue; a.needs = s.needs; a.pack = s.pack;
@@ -334,6 +476,7 @@
   function newGame(seed) {
     S.seed = seed;
     S.world = new World(seed);
+    Agents.init(S.world);
     S.clock = DAY * 0.3;
     S.nextId = 1;
     S.agents = [];
@@ -341,15 +484,19 @@
     S.loaded = new Set();
     S.floats = [];
     S.logs = [];
+    S.marker = null;
     P.inv = { wood: 0, stone: 0, berries: 0 };
     P.hunger = 10;
     P.face = { x: 0, y: 1 };
     P.walkT = 0;
+    cancelTask();
     var site = S.world.findSite(0, 0, 80);
     if (site) {
       var s = S.world.addSettlement(site.x, site.y);
       var rnd = U.rng(seed);
-      for (var i = 0; i < 3; i++) addVillager(s, s.x + Math.round(Math.cos(i * 2.1) * 2.5), s.y + Math.round(Math.sin(i * 2.1) * 2.5), rnd);
+      for (var i = 0; i < 3; i++) {
+        addVillager(s, s.x + Math.round(Math.cos(i * 2.1) * 2.5), s.y + Math.round(Math.sin(i * 2.1) * 2.5), rnd);
+      }
       P.x = s.x + 0.5;
       P.y = s.y + 0.5;
       log('Welcome to ' + s.name);
@@ -368,17 +515,13 @@
 
   function onKeyDown(e) {
     var k = e.key.toLowerCase();
-    if (k === 'escape') { togglePause(); e.preventDefault(); return; }
     if (k.indexOf('arrow') === 0 || k === ' ') e.preventDefault();
     keys[k] = true;
-    if (e.repeat || S.paused) return;
-    switch (k) {
-      case 'e': gather(); break;
-      case 't': talk(); break;
-      case 'g': giveBerry(); break;
-      case 'q': eatBerry(); break;
-      case 'b': buildHouse(); break;
-      case 'r': stockSettlement(); break;
+    if (e.repeat) return;
+    var name = KEYMAP[k];
+    if (name) {
+      if (name === 'menu') e.preventDefault();
+      doAction(name);
     }
   }
 
@@ -403,13 +546,16 @@
       el('settle-info').textContent = '';
     }
 
+    var limit = Input.layout().compact ? 3 : 6;
     var box = el('log');
     box.innerHTML = '';
-    for (var i = 0; i < S.logs.length; i++) {
+    var shown = 0;
+    for (var i = S.logs.length - 1; i >= 0 && shown < limit; i--) {
       if (S.clock - S.logs[i].t > 8) continue;
       var d = document.createElement('div');
       d.textContent = S.logs[i].text;
-      box.appendChild(d);
+      box.insertBefore(d, box.firstChild);
+      shown++;
     }
   }
 
@@ -436,6 +582,10 @@
 
     S.floats.forEach(function (f) { f.age += dt; });
     S.floats = S.floats.filter(function (f) { return f.age < 1.2; });
+    if (S.marker) {
+      S.marker.age += dt;
+      if (S.marker.age > 0.5) S.marker = null;
+    }
 
     S.saveT -= dt;
     if (S.saveT <= 0) { S.saveT = 20; save(); }
@@ -460,10 +610,15 @@
     updateChunks();
     recountPop();
 
+    Input.init({ tap: onTap, action: doAction });
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', function () { keys = {}; });
     window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { save(); togglePause(true); }
+    });
     el('btn-resume').onclick = function () { togglePause(false); };
     el('btn-save').onclick = function () { save(); log('Game saved'); };
     el('btn-new').onclick = function () {

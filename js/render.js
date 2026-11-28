@@ -1,7 +1,17 @@
 /* render.js - canvas drawing: terrain, sprites, day and night lighting, bubbles */
 (function () {
   'use strict';
-  var U = OW.U, TILE = OW.TILE, TERRAIN = OW.TERRAIN, FEAT = OW.FEAT;
+  var U = OW.U, TERRAIN = OW.TERRAIN, FEAT = OW.FEAT;
+  var TILE = 32;
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  // tile size adapts to the screen: phones show about 10 tiles across the short side
+  function tileSize(W, H, L) {
+    if (L.compact) return clamp(Math.round(Math.min(W, H) / 10), 36, 72);
+    if (L.touch) return clamp(Math.round(H / 20), 32, 60);
+    return clamp(Math.round(H / 26), 32, 52);
+  }
 
   var cv = document.getElementById('view');
   var ctx = cv.getContext('2d');
@@ -15,6 +25,7 @@
     dpr = Math.min(2, window.devicePixelRatio || 1);
     VW = window.innerWidth;
     VH = window.innerHeight;
+    TILE = tileSize(VW, VH, OW.Input.layout());
     cv.width = Math.round(VW * dpr);
     cv.height = Math.round(VH * dpr);
     lcv.width = cv.width;
@@ -352,8 +363,19 @@
       ctx.fillText(f.text, sx(f.x) + TILE / 2, sy(f.y) - f.age * 26);
       ctx.textAlign = 'left';
     });
+    // tap feedback ring
+    if (S.marker) {
+      var k = S.marker.age / 0.5;
+      ctx.fillStyle = 'rgba(255,253,244,' + (0.35 * (1 - k)).toFixed(3) + ')';
+      circle(sx(S.marker.x), sy(S.marker.y), TILE * (0.25 + 0.35 * k));
+    }
     ctx.globalAlpha = 1;
   }
 
-  OW.Render = { draw: draw, cam: cam };
+  // screen point (CSS px) to world tile coordinates
+  function toWorld(cx, cy) {
+    return { x: cam.x + (cx - VW / 2) / TILE, y: cam.y + (cy - VH / 2) / TILE };
+  }
+
+  OW.Render = { draw: draw, cam: cam, toWorld: toWorld };
 })();

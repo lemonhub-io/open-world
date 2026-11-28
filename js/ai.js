@@ -433,6 +433,9 @@
       };
     },
 
+    // route for the player on tap, same search the agents use
+    findRoute: function (sx, sy, gx, gy, exact) { return findPath(sx, sy, gx, gy, exact); },
+
     NAMES: NAMES
   };
 
