@@ -1,0 +1,118 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1d2b1f;
+  color: #f3efe2;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  user-select: none;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.panel {
+  position: absolute;
+  background: rgba(22, 30, 25, 0.78);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#status { left: 12px; top: 12px; min-width: 160px; }
+#needs { left: 12px; bottom: 12px; width: 220px; }
+#log { right: 12px; top: 12px; width: 300px; text-align: right; font-size: 13px; background: rgba(22, 30, 25, 0.6); }
+#log div { line-height: 1.6; }
+#help {
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+.title { font-weight: 700; font-size: 16px; letter-spacing: 0.4px; margin-bottom: 4px; }
+.row { display: flex; align-items: center; gap: 8px; height: 22px; }
+.row span { flex: 1; opacity: 0.85; }
+.row b { font-weight: 700; min-width: 24px; text-align: right; }
+.chip { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.chip.wood { background: #c9a25a; }
+.chip.stone { background: #9ca0a6; }
+.chip.berry { background: #d8465d; }
+
+.label { font-size: 13px; opacity: 0.85; }
+.small { font-size: 12px; opacity: 0.7; margin-top: 2px; }
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 4px 0 8px;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  width: 10%;
+  border-radius: 4px;
+  background: #e9a03b;
+  transition: width 0.3s;
+}
+
+.key {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  padding: 1px 6px;
+  margin: 0 4px 0 12px;
+  font-weight: 600;
+}
+.key:first-child { margin-left: 0; }
+
+#menu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 14, 12, 0.55);
+  pointer-events: auto;
+}
+#menu.hidden, .hidden { display: none !important; }
+
+#menu .card {
+  background: #27362b;
+  border-radius: 16px;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 240px;
+  text-align: center;
+}
+#menu h2 { margin: 0 0 6px; font-size: 22px; }
+
+button {
+  font: inherit;
+  color: #f3efe2;
+  background: #3c5a42;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+button:hover { background: #4c7254; }

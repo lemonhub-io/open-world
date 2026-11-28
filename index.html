@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Field</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div class="panel" id="status">
+    <div class="title" id="clock">Day 1</div>
+    <div class="row"><i class="chip wood"></i><span>Wood</span><b id="inv-wood">0</b></div>
+    <div class="row"><i class="chip stone"></i><span>Stone</span><b id="inv-stone">0</b></div>
+    <div class="row"><i class="chip berry"></i><span>Berries</span><b id="inv-berries">0</b></div>
+  </div>
+
+  <div class="panel" id="needs">
+    <div class="label">Hunger</div>
+    <div class="bar"><i id="bar-hunger"></i></div>
+    <div class="label" id="settle-name">No settlement nearby</div>
+    <div class="small" id="settle-info"></div>
+  </div>
+
+  <div class="panel" id="log"></div>
+
+  <div class="panel" id="help">
+    <span class="key">WASD</span>move
+    <span class="key">E</span>gather
+    <span class="key">T</span>talk
+    <span class="key">G</span>give berry
+    <span class="key">Q</span>eat
+    <span class="key">B</span>build
+    <span class="key">R</span>stock
+    <span class="key">Esc</span>menu
+  </div>
+</div>
+
+<div id="menu" class="hidden">
+  <div class="card">
+    <h2>Paused</h2>
+    <button id="btn-resume">Resume</button>
+    <button id="btn-save">Save game</button>
+    <button id="btn-new">New world</button>
+  </div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/world.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/render.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
